@@ -150,8 +150,23 @@ select{font-size:16px;padding:8px 4px;border-radius:10px;border:1px solid var(--
 @keyframes spin{to{transform:rotate(360deg)}}
 .win{position:relative;font-size:clamp(44px,13vw,60px);font-weight:900;line-height:1.1;color:var(--c);-webkit-text-stroke:1.5px var(--cd);margin:4px 0 10px;animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
 @keyframes pop{from{transform:scale(.3) rotate(-12deg);opacity:0}}
-.dim{position:fixed;inset:0;z-index:9;background:#000;opacity:0;pointer-events:none;transition:opacity 1.5s;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 16px calc(84px + env(safe-area-inset-bottom));color:#fff;text-align:center;font-weight:700}
-.dim.on{opacity:.82}
+.dim{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.84);opacity:0;pointer-events:none;transition:opacity 1.5s;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 16px calc(84px + env(safe-area-inset-bottom));color:#fff;text-align:center;font-weight:700}
+.dim.on{opacity:1}
+.sup{display:flex;flex-direction:column;align-items:center;margin-bottom:18px}
+.sup p{margin:0 0 10px;font-size:clamp(18px,5.4vw,24px);font-weight:900;color:#fff;text-wrap:balance}
+.sup img{width:min(48vw,190px);aspect-ratio:1;border-radius:50%;object-fit:cover;border:5px solid #ff8a94;box-shadow:0 0 0 6px rgba(255,138,148,.25)}
+.supcard .switch{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:800;cursor:pointer;min-height:44px}
+.switch input{appearance:none;-webkit-appearance:none;flex:none;width:58px;height:34px;border-radius:99px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .2s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.switch input:checked{background:var(--c)}.switch input:checked::after{transform:translateX(24px)}
+.suprow{display:flex;align-items:center;gap:14px;margin-top:14px}
+.supimg{position:relative;flex:none;width:84px;height:84px;border-radius:50%;background:var(--cs);color:var(--cd);display:grid;place-items:center;cursor:pointer;overflow:visible;font-size:13px;font-weight:700;text-align:center;line-height:1.3}
+.supimg img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.supimg input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.supimg:focus-within{outline:3px solid var(--cd);outline-offset:3px}
+.supimg .cam{border-color:var(--card)}
+.suprow .grow{flex:1}
+.linkbtn{border:0;background:none;color:var(--sub);text-decoration:underline;font-size:13px;padding:6px 0;min-height:32px}
 .dim b{font-size:clamp(26px,8vw,38px);text-wrap:balance;line-height:1.25;font-weight:900;color:#ff8a94}.dim span{font-size:14px;color:#cfc6cc;margin-top:10px}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:11;background:var(--ink);color:var(--card);padding:12px 18px;border-radius:14px;font-weight:700;font-size:15px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .25s}
 .toast.on{opacity:1}
@@ -233,6 +248,17 @@ select{font-size:16px;padding:8px 4px;border-radius:10px;border:1px solid var(--
         </div>
       </div>
       <p class="quote">爆運は根性から生まれる。根性は努力から生まれる。すなわち日々の努力が爆運を招く！</p>
+      <div class="card supcard">
+        <label class="switch"><span>応援モード<br><small class="muted" style="font-weight:400">画面が暗くなったときに応援してくれる人を表示</small></span><input type="checkbox" id="sup-on" role="switch"></label>
+        <div class="suprow">
+          <label class="supimg" aria-label="応援してくれる人の画像を選ぶ"><span id="sup-av">画像を<br>選ぶ</span><input type="file" id="sup-file" accept="image/*"><span class="cam" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></label>
+          <div class="grow">
+            <label class="f" for="sup-name" style="margin:0 0 6px">応援してくれる人の名前</label>
+            <input type="text" id="sup-name" maxlength="20" placeholder="例：おかあさん">
+            <button type="button" class="linkbtn hide" id="sup-clear">画像を外す</button>
+          </div>
+        </div>
+      </div>
       <form class="card" id="f-prof" novalidate></form>
     </section>
   </main>
@@ -247,7 +273,7 @@ select{font-size:16px;padding:8px 4px;border-radius:10px;border:1px solid var(--
 </nav>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
-<div class="dim" id="dim" aria-hidden="true"><b>根性で<br>アプリを離れるな！</b><span>省エネのため画面を暗くしています（画面タップで5秒だけ明るくなるよ）</span></div>
+<div class="dim" id="dim" aria-hidden="true"><div class="sup hide" id="dim-sup"><p id="dim-supmsg"></p><img id="dim-supimg" alt="" class="hide"></div><b>根性で<br>アプリを離れるな！</b><span>省エネのため画面を暗くしています（画面タップで5秒だけ明るくなるよ）</span></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -377,8 +403,7 @@ $('#f-setup').addEventListener('submit', e => {
 });
 $('#f-prof').addEventListener('submit', e => {
   e.preventDefault(); const p = readForm('prof'); if (!p) return;
-  if (S.profile && S.profile.avatar) p.avatar = S.profile.avatar;
-  S.profile = p; persist({profile:true}); refresh(); toast('変更を保存しました');
+  S.profile = Object.assign({}, S.profile, p); persist({profile:true}); refresh(); toast('変更を保存しました');
 });
 
 /* ---------- 画面切替 ---------- */
@@ -402,6 +427,7 @@ function refresh() {
   if (view === 'timer') renderTimer();
   if (view === 'stats') renderStats();
   if (view === 'profile') renderProfile();
+  renderSup();
   $$('.tabs button').forEach(b => b.classList.toggle('locked', !!(run && isMobile && b.dataset.v !== 'timer')));
 }
 
@@ -551,26 +577,49 @@ function renderProfile() {
   $('#pf-name').textContent = p.name;
   $('#pf-wd').textContent = fmt(p.goalWeekday);
   $('#pf-hd').textContent = fmt(p.goalHoliday);
+  $('#sup-on').checked = !!p.supOn;
+  if (document.activeElement !== $('#sup-name')) $('#sup-name').value = p.supName || '';
+  const sa = $('#sup-av'); sa.textContent = '';
+  if (isImg(p.supImg)) { const img = new Image(); img.src = p.supImg; img.alt = ''; sa.appendChild(img); }
+  else sa.innerHTML = '画像を<br>選ぶ';
+  $('#sup-clear').classList.toggle('hide', !p.supImg);
 }
+const isImg = v => typeof v === 'string' && v.startsWith('data:image/');
+/* 暗い画面の応援表示 */
+function renderSup() {
+  const p = S.profile || {}, on = !!p.supOn && (isImg(p.supImg) || !!(p.supName || '').trim());
+  $('#dim-sup').classList.toggle('hide', !on);
+  if (!on) return;
+  const nm = (p.supName || '').trim();
+  $('#dim-supmsg').textContent = nm ? `${nm}が応援しているよ！` : '応援しているよ！';
+  const im = $('#dim-supimg');
+  if (isImg(p.supImg)) { if (im.getAttribute('src') !== p.supImg) im.src = p.supImg; im.classList.remove('hide'); }
+  else { im.removeAttribute('src'); im.classList.add('hide'); }
+}
+function saveProfile(msg) { S.profile.updatedAt = Date.now(); persist({profile:true}); renderProfile(); renderSup(); if (msg) toast(msg); }
 
 $('#pf-pick').addEventListener('click', () => $('#pf-file').click());
 $('#pf-clear').addEventListener('click', () => { if (!S.profile) return; delete S.profile.avatar; S.profile.updatedAt = Date.now(); persist({profile:true}); renderProfile(); toast('画像を外しました'); });
-$('#pf-file').addEventListener('change', e => {
-  const f = e.target.files && e.target.files[0]; e.target.value = '';
+/* 画像を中央で正方形に切り抜き、縮小してデータ化 */
+function squareImage(input, n, cb) {
+  const f = input.files && input.files[0]; input.value = '';
   if (!f || !S.profile) return;
   const url = URL.createObjectURL(f), img = new Image();
   img.onload = () => {
-    /* 中央を正方形に切り抜き、240pxに縮小して保存 */
-    const n = 240, c = document.createElement('canvas'); c.width = c.height = n;
+    const c = document.createElement('canvas'); c.width = c.height = n;
     const sz = Math.min(img.naturalWidth, img.naturalHeight);
     c.getContext('2d').drawImage(img, (img.naturalWidth - sz) / 2, (img.naturalHeight - sz) / 2, sz, sz, 0, 0, n, n);
     URL.revokeObjectURL(url);
-    S.profile.avatar = c.toDataURL('image/jpeg', 0.85); S.profile.updatedAt = Date.now();
-    persist({profile:true}); renderProfile(); toast('プロフィール画像を設定しました');
+    cb(c.toDataURL('image/jpeg', 0.85));
   };
   img.onerror = () => { URL.revokeObjectURL(url); toast('この画像は読み込めませんでした'); };
   img.src = url;
-});
+}
+$('#pf-file').addEventListener('change', e => squareImage(e.target, 240, d => { S.profile.avatar = d; saveProfile('プロフィール画像を設定しました'); }));
+$('#sup-file').addEventListener('change', e => squareImage(e.target, 360, d => { S.profile.supImg = d; saveProfile('応援してくれる人の画像を設定しました'); }));
+$('#sup-clear').addEventListener('click', () => { if (!S.profile) return; delete S.profile.supImg; saveProfile('画像を外しました'); });
+$('#sup-on').addEventListener('change', e => { if (!S.profile) return; S.profile.supOn = e.target.checked; saveProfile(e.target.checked ? '応援モードをオンにしました' : '応援モードをオフにしました'); });
+$('#sup-name').addEventListener('change', e => { if (!S.profile) return; S.profile.supName = e.target.value.trim(); saveProfile('応援してくれる人の名前を保存しました'); });
 
 /* ---------- ダイアログ・トースト ---------- */
 let onDlg = null;
