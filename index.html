@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e8338a">
+<title>爆運根性勉強時間測定アプリ</title>
+<meta name="claude:search" content="スマホ向けの勉強時間タイマーと記録アプリ。5分刻みで勉強時間を決めて測定し、円形の進捗リングで経過を表示、終わると達成表示が出る。日・週・月ごとの集計で目標達成を一目で確認できる。ピンク・水色・黄色のテーマと5種類のフォントを選べるポップなデザインの学習記録・ポモドーロ風タイマー。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Kiwi+Maru:wght@400;500&family=M+PLUS+Rounded+1c:wght@500;800&family=Noto+Sans+JP:wght@400;700;900&family=Yusei+Magic&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 応援団のような元気さ。短く大きく、勢いのある言葉。
+   IDEA: 部活の根性ノートとストップウォッチ。
+   PICTURE: 画面中央の大きな進捗リング＝タイマーそのもの。
+   COLOUR and TYPE: 選んだテーマ色を面で大胆に、達成は塗り・未達は線。フォントは利用者が選ぶ。
+   LAYOUT: 1カラムのスマホ画面、下部固定タブ。PCでは中央480px幅。 */
+:root{color-scheme:light dark;--ink:light-dark(#1d1720,#f6f1f5);--sub:light-dark(#6d6370,#b9adb7);--card:light-dark(#fff,#221d25);--line:light-dark(#eadfe6,#3a323d);--red:#ff2d3d;--font:'Noto Sans JP',sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+[data-color=pink]{--c:#e8338a;--on:#fff;--cd:light-dark(#b0145f,#ff8cc2);--cs:light-dark(#ffe2ef,#3a1a2b);--bg:light-dark(#fff6fa,#171216)}
+[data-color=sky]{--c:#22aef0;--on:#04263b;--cd:light-dark(#03679e,#86d6ff);--cs:light-dark(#daf2ff,#0f2735);--bg:light-dark(#f4fbff,#10161a)}
+[data-color=yellow]{--c:#ffc61a;--on:#3a2a00;--cd:light-dark(#7d5a00,#ffd95c);--cs:light-dark(#fff3c4,#33290c);--bg:light-dark(#fffcf0,#17150e)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--font);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cd);outline-offset:2px}
+.app{max-width:480px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.top{background:var(--c);color:var(--on);padding:12px 16px 14px;display:flex;align-items:center;gap:10px}
+.logo{flex:none;width:40px;height:40px;border-radius:12px;background:var(--on);color:var(--c);display:grid;place-items:center;font-weight:900;font-size:15px;line-height:1;transform:rotate(-6deg)}
+.top h1{margin:0;font-size:17px;line-height:1.25;font-weight:900;letter-spacing:.02em}
+main{flex:1;padding:18px 16px calc(96px + env(safe-area-inset-bottom))}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:14px}
+h2{font-size:24px;line-height:1.15;margin:4px 0 14px;font-weight:900}
+h3{font-size:16px;margin:0 0 10px;font-weight:800}
+.muted{color:var(--sub);font-size:14px}
+label.f{display:block;font-weight:700;margin:16px 0 8px}
+input[type=text]{width:100%;font-size:17px;padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--bg);min-height:48px}
+input[type=text]:focus{border-color:var(--c);outline:none}
+.swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.opt{position:relative;display:block}
+.opt input{position:absolute;opacity:0;pointer-events:none}
+.opt span{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--bg);font-weight:700;padding:8px 10px}
+.opt input:checked+span{border-color:var(--cd);box-shadow:0 0 0 3px var(--cs)}
+.opt input:focus-visible+span{outline:3px solid var(--cd)}
+.dot{width:20px;height:20px;border-radius:50%;flex:none}
+.swatches .opt span{padding:8px 6px;gap:6px;white-space:nowrap}
+.fonts{display:grid;gap:8px}
+.fonts .opt span{justify-content:space-between;font-weight:400;font-size:18px}
+.fonts small{font-size:13px;color:var(--sub);font-family:'Noto Sans JP',sans-serif}
+.goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.goal{background:var(--bg);border:2px solid var(--line);border-radius:14px;padding:10px}
+.goal b{display:block;font-size:14px;margin-bottom:6px}
+.goal .sel{display:flex;align-items:center;gap:4px;font-size:14px}
+select{font-size:16px;padding:8px 4px;border-radius:10px;border:1px solid var(--line);background:var(--card);min-height:44px;flex:1}
+.btn{display:block;width:100%;min-height:56px;border:0;border-radius:18px;background:var(--c);color:var(--on);font-size:20px;font-weight:900;letter-spacing:.04em;box-shadow:0 5px 0 var(--cd);margin-top:20px;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 var(--cd)}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none;font-size:17px;min-height:50px}
+.btn.sos{background:var(--card);color:var(--red);border:3px solid var(--red);box-shadow:0 4px 0 var(--red);font-size:18px}
+.err{color:var(--red);font-weight:700;font-size:14px;min-height:1.4em;margin:8px 0 0}
+.hero{text-align:center;padding:10px 0 4px}
+.hero .big{font-size:64px;font-weight:900;line-height:1;color:var(--c);-webkit-text-stroke:2px var(--cd);display:inline-block;transform:rotate(-4deg)}
+.hero p{margin:8px 0 0;font-weight:700}
+/* timer */
+.today{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.today strong{font-size:26px;font-weight:900}
+.meter{height:14px;border-radius:99px;background:var(--cs);overflow:hidden;margin-top:10px}
+.meter i{display:block;height:100%;background:var(--c);border-radius:99px;transition:width .4s}
+.picker{display:flex;align-items:center;justify-content:center;gap:16px;margin:8px 0}
+.step{width:56px;height:56px;border-radius:50%;border:2px solid var(--line);background:var(--bg);font-size:28px;font-weight:900;line-height:1;flex:none}
+.step:disabled{opacity:.35;cursor:default}
+.pmin{font-size:64px;font-weight:900;line-height:1;min-width:2.2ch;text-align:center;font-variant-numeric:tabular-nums}
+.pmin small{font-size:20px;margin-left:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px}
+.chip{min-height:44px;padding:0 16px;border-radius:99px;border:2px solid var(--line);background:var(--bg);font-weight:700}
+.chip.on{background:var(--c);color:var(--on);border-color:var(--c)}
+.note{font-size:13px;line-height:1.6;color:var(--sub);background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:12px 14px;margin-top:16px}
+.note b{color:var(--ink)}
+.ringwrap{position:relative;width:min(84vw,330px);aspect-ratio:1;margin:6px auto 4px}
+.ringwrap svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.ring-bg{stroke:var(--cs)}
+.ring-fg{stroke:var(--c);transition:stroke-dashoffset .3s linear}
+.final .ring-fg{stroke:var(--red)}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.center .lab{font-size:14px;font-weight:700;color:var(--sub)}
+.elapsed{font-size:clamp(52px,17vw,76px);font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums;transition:color .2s,font-size .2s}
+.final .elapsed{color:var(--red);font-size:clamp(64px,21vw,94px);animation:pulse 1s ease-in-out infinite}
+.pct{font-size:22px;font-weight:900;color:var(--cd)}
+.remain{display:none;margin-top:2px;font-size:18px;font-weight:900;color:var(--red)}
+.final .remain{display:block}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.targetline{text-align:center;font-size:18px;font-weight:700;margin:4px 0 0}
+.targetline b{font-size:24px;font-variant-numeric:tabular-nums}
+/* stats */
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--cs);border-radius:16px;padding:4px;gap:4px;margin-bottom:14px}
+.seg button{min-height:46px;border:0;border-radius:12px;background:transparent;font-weight:800;font-size:16px}
+.seg button.on{background:var(--card);color:var(--cd);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.sum div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.sum span{display:block;font-size:13px;color:var(--sub);font-weight:700}
+.sum b{font-size:22px;font-weight:900;white-space:nowrap}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.row .lbl{font-weight:800}
+.row .lbl small{font-weight:700;color:var(--sub);font-size:13px;margin-left:6px}
+.row .bar{grid-column:1;height:12px;border-radius:99px;background:var(--cs);overflow:hidden}
+.row .bar i{display:block;height:100%;background:var(--c);border-radius:99px}
+.row .val{grid-column:1;font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .val b{color:var(--ink)}
+.badge{grid-column:2;grid-row:1/span 3;min-width:84px;text-align:center;border-radius:14px;padding:10px 8px;font-weight:900;font-size:18px;line-height:1.1}
+.row.ok{border-color:var(--c);background:linear-gradient(90deg,var(--card),var(--cs))}
+.row.ok .badge{background:var(--c);color:var(--on);transform:rotate(-4deg);box-shadow:0 3px 0 var(--cd)}
+.row.ng .badge{border:2px dashed var(--sub);color:var(--sub)}
+.badge small{display:block;font-size:11px;font-weight:700;margin-top:3px}
+/* profile */
+.pcard{text-align:center;background:var(--c);color:var(--on);border:0;padding:24px 18px}
+.avatar{position:relative;width:96px;height:96px;border-radius:50%;background:var(--on);color:var(--c);font-size:44px;font-weight:900;display:grid;place-items:center;margin:0 auto 8px;cursor:pointer;box-shadow:0 0 0 4px rgba(255,255,255,.5)}
+.avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.avatar input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.avatar:focus-within{outline:3px solid var(--on);outline-offset:3px}
+.cam{position:absolute;right:-2px;bottom:-2px;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--card);display:grid;place-items:center;border:2px solid var(--on)}
+.cam svg{width:18px;height:18px}
+.avbtns{display:flex;justify-content:center;gap:8px;margin:2px 0 10px;flex-wrap:wrap}
+.avbtns button{min-height:36px;padding:0 14px;border-radius:99px;border:2px solid rgba(255,255,255,.6);background:transparent;color:var(--on);font-weight:700;font-size:13px}
+.pname{font-size:30px;font-weight:900;line-height:1.15;overflow-wrap:anywhere}
+.ptiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.ptiles div{background:rgba(255,255,255,.22);border-radius:14px;padding:10px}
+.ptiles span{display:block;font-size:13px;font-weight:700}
+.ptiles b{font-size:22px;font-weight:900;white-space:nowrap}
+.quote{font-size:19px;font-weight:900;line-height:1.7;border-left:6px solid var(--c);background:var(--cs);border-radius:0 16px 16px 0;padding:14px 16px;margin:0 0 14px}
+/* nav */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.tabs .in{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tabs button{border:0;background:transparent;min-height:58px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:800;color:var(--sub)}
+.tabs button svg{width:26px;height:26px}
+.tabs button.on{color:var(--cd);background:var(--cs)}
+.tabs button.locked{opacity:.4}
+.hide{display:none!important}
+/* modal & toast */
+.modal{position:fixed;inset:0;z-index:10;background:rgba(10,5,12,.6);display:none;align-items:center;justify-content:center;padding:20px}
+.modal.on{display:flex}
+.dlg{background:var(--card);border-radius:24px;padding:24px 20px 20px;width:min(100%,400px);text-align:center;position:relative;overflow:hidden}
+.dlg h2{margin:0 0 8px}
+.dlg p{margin:0 0 4px}
+.dlg .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dlg .row2 .btn{font-size:16px;margin-top:16px}
+.burst{position:absolute;inset:-40% -40% auto;height:180%;opacity:.25;animation:spin 14s linear infinite;pointer-events:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.win{position:relative;font-size:clamp(44px,13vw,60px);font-weight:900;line-height:1.1;color:var(--c);-webkit-text-stroke:1.5px var(--cd);margin:4px 0 10px;animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{from{transform:scale(.3) rotate(-12deg);opacity:0}}
+.dim{position:fixed;inset:0;z-index:9;background:#000;opacity:0;pointer-events:none;transition:opacity 1.5s;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 16px calc(84px + env(safe-area-inset-bottom));color:#fff;text-align:center;font-weight:700}
+.dim.on{opacity:.82}
+.dim b{font-size:clamp(26px,8vw,38px);text-wrap:balance;line-height:1.25;font-weight:900;color:#ff8a94}.dim span{font-size:14px;color:#cfc6cc;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:11;background:var(--ink);color:var(--card);padding:12px 18px;border-radius:14px;font-weight:700;font-size:15px;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-color="pink">
+<div class="app">
+  <header class="top"><div class="logo" aria-hidden="true">爆運</div><h1>爆運根性勉強時間測定アプリ</h1></header>
+  <main>
+    <!-- 初期設定 -->
+    <section id="v-setup" class="view">
+      <div class="hero"><span class="big">爆運</span><p>はじめに設定しよう！</p></div>
+      <form class="card" id="f-setup" novalidate></form>
+    </section>
+
+    <!-- 測定 -->
+    <section id="v-timer" class="view">
+      <div id="t-idle">
+        <div class="card">
+          <div class="today"><h3 style="margin:0">今日の勉強</h3><span class="muted" id="t-goaltxt"></span></div>
+          <strong id="t-today">0分</strong>
+          <div class="meter"><i id="t-todaybar" style="width:0"></i></div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0">今回は何分勉強する？</h3>
+          <p class="muted" style="margin:2px 0 8px">5分刻み・最大90分まで設定できるよ！</p>
+          <div class="picker">
+            <button type="button" class="step" id="p-minus" aria-label="5分減らす">−</button>
+            <div class="pmin"><span id="p-val">25</span><small>分</small></div>
+            <button type="button" class="step" id="p-plus" aria-label="5分増やす">＋</button>
+          </div>
+          <div class="chips" id="p-chips"></div>
+          <button type="button" class="btn" id="b-start">勉強開始</button>
+        </div>
+      </div>
+      <div id="t-run" class="hide">
+        <div class="ringwrap" id="ringwrap">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <circle class="ring-bg" cx="100" cy="100" r="88" fill="none" stroke-width="16"/>
+            <circle class="ring-fg" id="ring" cx="100" cy="100" r="88" fill="none" stroke-width="16" stroke-linecap="round" stroke-dasharray="552.92" stroke-dashoffset="552.92"/>
+          </svg>
+          <div class="center">
+            <span class="lab">経過時間</span>
+            <span class="elapsed" id="r-elapsed" role="timer">0:00</span>
+            <span class="pct" id="r-pct">0%</span>
+            <span class="remain" id="r-remain"></span>
+          </div>
+        </div>
+        <p class="targetline">目標時間 <b id="r-target">25:00</b></p>
+        <div class="meter" style="height:18px"><i id="r-bar" style="width:0"></i></div>
+        <p class="muted" style="text-align:center;margin:10px 0 0" id="r-mode"></p>
+        <button type="button" class="btn sos" id="b-sos">非常事態発生</button>
+      </div>
+    </section>
+
+    <!-- 集計 -->
+    <section id="v-stats" class="view">
+      <h2>集計</h2>
+      <div class="seg" role="tablist">
+        <button type="button" data-m="day" role="tab">1日</button>
+        <button type="button" data-m="week" role="tab">1週間</button>
+        <button type="button" data-m="month" role="tab">1ヶ月</button>
+      </div>
+      <div class="sum" id="s-sum"></div>
+      <div class="rows" id="s-rows"></div>
+      <p class="muted" style="margin-top:14px">土日を休日の目標、月〜金を平日の目標で判定します。週は月曜はじまり。</p>
+    </section>
+
+    <!-- プロフィール -->
+    <section id="v-profile" class="view">
+      <div class="card pcard">
+        <label class="avatar" aria-label="プロフィール画像を選ぶ"><span id="pf-av"></span><input type="file" id="pf-file" accept="image/*"><span class="cam" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span></label>
+        <div class="avbtns"><button type="button" id="pf-pick">画像を変更</button><button type="button" id="pf-clear" class="hide">画像を外す</button></div>
+        <div class="pname" id="pf-name"></div>
+        <div class="ptiles">
+          <div><span>平日の目標</span><b id="pf-wd"></b></div>
+          <div><span>休日の目標</span><b id="pf-hd"></b></div>
+        </div>
+      </div>
+      <p class="quote">爆運は根性から生まれる。根性は努力から生まれる。すなわち日々の努力が爆運を招く！</p>
+      <form class="card" id="f-prof" novalidate></form>
+    </section>
+  </main>
+</div>
+
+<nav class="tabs hide" id="tabs">
+  <div class="in">
+    <button type="button" data-v="timer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/></svg>測定</button>
+    <button type="button" data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>集計</button>
+    <button type="button" data-v="profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>プロフィール</button>
+  </div>
+</nav>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="dlg" id="dlg"></div></div>
+<div class="dim" id="dim" aria-hidden="true"><b>根性で<br>アプリを離れるな！</b><span>省エネのため画面を暗くしています（画面タップで5秒だけ明るくなるよ）</span></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const FONTS = [
+  {id:'noto',  name:'スタンダード',     css:"'Noto Sans JP',sans-serif"},
+  {id:'round', name:'まるゴシック',     css:"'M PLUS Rounded 1c',sans-serif"},
+  {id:'zen',   name:'ふんわり丸（かわいい）', css:"'Zen Maru Gothic',sans-serif"},
+  {id:'yusei', name:'手書き風（かわいい）',  css:"'Yusei Magic',sans-serif"},
+  {id:'dot',   name:'ドット（ゲーム風）',   css:"'DotGothic16',sans-serif"}
+];
+const COLORS = [{id:'pink',name:'ピンク',hex:'#e8338a'},{id:'sky',name:'水色',hex:'#22aef0'},{id:'yellow',name:'黄色',hex:'#ffc61a'}];
+const LS = 'bakuun-konjo-v1', RUNKEY = 'bakuun-konjo-run', PLANKEY = 'bakuun-konjo-plan';
+const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+
+let S = {profile:null, days:{}};
+const saved = lsGet(LS);
+if (saved && typeof saved === 'object') { S.profile = saved.profile || null; S.days = saved.days || {}; }
+
+/* ---------- 日付まわり ---------- */
+const pad = n => String(n).padStart(2, '0');
+const dkey = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const WD = '日月火水木金土';
+const isHoliday = d => d.getDay() === 0 || d.getDay() === 6;
+const goalFor = d => S.profile ? (isHoliday(d) ? S.profile.goalHoliday : S.profile.goalWeekday) : 0;
+const fmt = m => { m = Math.round(m); const h = Math.floor(m/60), r = m % 60; return h ? `${h}時間${r ? pad(r)+'分' : ''}` : `${r}分`; };
+const today0 = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const mmss = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s/60)}:${pad(s%60)}`; };
+
+/* ---------- 保存（端末＋サインイン時はクラウド） ---------- */
+let cloud = null, chain = Promise.resolve();
+const yearDoc = y => { const o = {}; for (const k in S.days) if (k.startsWith(y+'-')) o[k] = S.days[k]; return {days:o}; };
+function cloudWrite(id, data) { if (!cloud) return; chain = chain.then(() => cloud.doc(id).set(data)).catch(() => {}); }
+function persist(what) {
+  lsSet(LS, S);
+  if (what.profile && S.profile) cloudWrite('profile', S.profile);
+  (what.years || []).forEach(y => cloudWrite('y'+y, yearDoc(y)));
+}
+(async () => {
+  try {
+    if (!window.claude || !window.claude.use) return;
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const id = await user.id(); if (!id) return;
+    const col = db.collection('data/users/' + id);
+    const snap = await col.get();
+    let cp = null; const cd = {};
+    snap.docs.forEach(d => {
+      const did = d.id || (d.ref && d.ref.id); const v = d.data() || {};
+      if (did === 'profile') cp = v; else if (/^y\d{4}$/.test(did) && v.days) Object.assign(cd, v.days);
+    });
+    const years = new Set();
+    for (const k in cd) if ((S.days[k] || 0) < cd[k]) S.days[k] = cd[k];
+    for (const k in S.days) if ((cd[k] || 0) < S.days[k]) years.add(k.slice(0,4));
+    let pushProfile = false;
+    if (cp && cp.name && (!S.profile || (cp.updatedAt || 0) >= (S.profile.updatedAt || 0))) S.profile = {...cp};
+    else if (S.profile) pushProfile = true;
+    cloud = col;
+    if (snap.metadata && snap.metadata.fromCache) lsSet(LS, S);
+    else persist({profile: pushProfile, years: [...years]});
+    if (view === 'setup' && S.profile) show('timer'); else refresh();
+  } catch (e) {}
+})();
+
+/* ---------- テーマ ---------- */
+function applyTheme(color, font) {
+  document.body.dataset.color = COLORS.some(c => c.id === color) ? color : 'pink';
+  const f = FONTS.find(x => x.id === font) || FONTS[0];
+  document.documentElement.style.setProperty('--font', f.css);
+  const c = COLORS.find(x => x.id === document.body.dataset.color);
+  document.querySelector('meta[name=theme-color]').content = c.hex;
+}
+
+/* ---------- 設定フォーム（初期設定・プロフィール共通） ---------- */
+function hmSelect(id, total) {
+  const h = Math.floor(total/60), m = total % 60;
+  let hs = '', ms = '';
+  for (let i = 0; i <= 15; i++) hs += `<option value="${i}"${i===h?' selected':''}>${i}</option>`;
+  for (let i = 0; i < 60; i += 10) ms += `<option value="${i}"${i===m?' selected':''}>${pad(i)}</option>`;
+  return `<div class="sel"><select id="${id}-h" aria-label="時間">${hs}</select>時間<select id="${id}-m" aria-label="分">${ms}</select>分</div>`;
+}
+function buildForm(form, mode) {
+  const p = S.profile || {name:'', color:'pink', font:'zen', goalWeekday:120, goalHoliday:180};
+  const x = mode;
+  form.innerHTML = `
+    ${mode === 'prof' ? '<h3>設定の変更</h3>' : ''}
+    <label class="f" for="${x}-name"${mode==='prof'?' style="margin-top:0"':''}>ユーザー名</label>
+    <input type="text" id="${x}-name" maxlength="20" autocomplete="nickname" placeholder="例：がんばる太郎" value="${esc(p.name)}">
+    <label class="f">デザインの色</label>
+    <div class="swatches">${COLORS.map(c => `<label class="opt"><input type="radio" name="${x}-color" value="${c.id}"${p.color===c.id?' checked':''}><span><i class="dot" style="background:${c.hex}"></i>${c.name}</span></label>`).join('')}</div>
+    <label class="f">フォント</label>
+    <div class="fonts">${FONTS.map(f => `<label class="opt"><input type="radio" name="${x}-font" value="${f.id}"${p.font===f.id?' checked':''}><span style="font-family:${f.css}">爆運！がんばる<small>${f.name}</small></span></label>`).join('')}</div>
+    <label class="f">1日の目標時間</label>
+    <div class="goals">
+      <div class="goal"><b>平日（月〜金）</b>${hmSelect(x+'-wd', p.goalWeekday)}</div>
+      <div class="goal"><b>休日（土日）</b>${hmSelect(x+'-hd', p.goalHoliday)}</div>
+    </div>
+    <p class="err" id="${x}-err"></p>
+    <button type="submit" class="btn">${mode === 'setup' ? '爆運設定する' : '変更を保存'}</button>`;
+  form.onchange = e => {
+    if (e.target.name === x+'-color' || e.target.name === x+'-font') {
+      applyTheme(form.querySelector(`[name=${x}-color]:checked`).value, form.querySelector(`[name=${x}-font]:checked`).value);
+    }
+  };
+}
+function readForm(x) {
+  const g = id => +$('#'+id).value;
+  const name = $('#'+x+'-name').value.trim();
+  const wd = g(x+'-wd-h')*60 + g(x+'-wd-m'), hd = g(x+'-hd-h')*60 + g(x+'-hd-m');
+  const err = $('#'+x+'-err');
+  if (!name) { err.textContent = 'ユーザー名を入れてください'; $('#'+x+'-name').focus(); return null; }
+  if (wd <= 0 || hd <= 0) { err.textContent = '目標時間は10分以上にしてください'; return null; }
+  err.textContent = '';
+  return {name, color: document.querySelector(`[name=${x}-color]:checked`).value, font: document.querySelector(`[name=${x}-font]:checked`).value, goalWeekday: wd, goalHoliday: hd, updatedAt: Date.now()};
+}
+$('#f-setup').addEventListener('submit', e => {
+  e.preventDefault(); const p = readForm('setup'); if (!p) return;
+  S.profile = p; persist({profile:true}); show('timer'); toast(`${p.name}さん、爆運設定完了！`);
+});
+$('#f-prof').addEventListener('submit', e => {
+  e.preventDefault(); const p = readForm('prof'); if (!p) return;
+  if (S.profile && S.profile.avatar) p.avatar = S.profile.avatar;
+  S.profile = p; persist({profile:true}); refresh(); toast('変更を保存しました');
+});
+
+/* ---------- 画面切替 ---------- */
+let view = 'setup';
+function show(v) {
+  if (!S.profile) v = 'setup';
+  if (run && isMobile && v !== 'timer') { toast('集中モード中！勉強が終わるまで画面は切り替えられません'); return; }
+  view = v;
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('#tabs').classList.toggle('hide', v === 'setup');
+  if (v === 'setup') buildForm($('#f-setup'), 'setup');
+  if (v === 'profile') buildForm($('#f-prof'), 'prof');
+  refresh();
+  window.scrollTo(0, 0);
+}
+$$('.tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.v)));
+
+function refresh() {
+  if (S.profile) applyTheme(S.profile.color, S.profile.font); else if (view !== 'setup') applyTheme('pink', 'zen');
+  if (view === 'timer') renderTimer();
+  if (view === 'stats') renderStats();
+  if (view === 'profile') renderProfile();
+  $$('.tabs button').forEach(b => b.classList.toggle('locked', !!(run && isMobile && b.dataset.v !== 'timer')));
+}
+
+/* ---------- 測定 ---------- */
+let plan = Math.min(90, Math.max(5, +lsGet(PLANKEY) || 25));
+let run = lsGet(RUNKEY);
+if (!run || !run.start || !run.min) run = null;
+let timer = null, wake = null, audio = null, peekUntil = 0;
+const CIRC = 552.92;
+
+const chipsEl = $('#p-chips');
+chipsEl.innerHTML = [15, 25, 30, 45, 60, 90].map(m => `<button type="button" class="chip" data-m="${m}">${m}分</button>`).join('');
+chipsEl.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) setPlan(+b.dataset.m); });
+$('#p-minus').addEventListener('click', () => setPlan(plan - 5));
+$('#p-plus').addEventListener('click', () => setPlan(plan + 5));
+function setPlan(m) { plan = Math.min(90, Math.max(5, m)); lsSet(PLANKEY, plan); renderPicker(); }
+function renderPicker() {
+  $('#p-val').textContent = plan;
+  $('#p-minus').disabled = plan <= 5; $('#p-plus').disabled = plan >= 90;
+  $$('.chip').forEach(c => c.classList.toggle('on', +c.dataset.m === plan));
+}
+function renderTimer() {
+  const running = !!run;
+  $('#t-idle').classList.toggle('hide', running);
+  $('#t-run').classList.toggle('hide', !running);
+  const t = today0(), done = S.days[dkey(t)] || 0, goal = goalFor(t);
+  $('#t-today').textContent = fmt(done);
+  $('#t-goaltxt').textContent = `目標 ${fmt(goal)}（${isHoliday(t) ? '休日' : '平日'}）`;
+  $('#t-todaybar').style.width = Math.min(100, goal ? done/goal*100 : 0) + '%';
+  renderPicker();
+  if (running) { $('#r-target').textContent = mmss(run.min*60); $('#r-mode').textContent = isMobile ? '集中モード中：アプリを離れないでね' : 'PCモード：利用制限なし'; tick(); }
+}
+function tick() {
+  if (!run) return;
+  const total = run.min * 60, el = Math.min(total, (Date.now() - run.start) / 1000);
+  const p = el / total, left = total - el;
+  $('#r-elapsed').textContent = mmss(el);
+  $('#r-pct').textContent = Math.floor(p * 100) + '%';
+  $('#r-bar').style.width = p * 100 + '%';
+  $('#ring').style.strokeDashoffset = CIRC * (1 - p);
+  const fin = left <= 60;
+  $('#t-run').classList.toggle('final', fin);
+  $('#r-remain').textContent = `残り ${Math.ceil(left)} 秒`;
+  /* 1分経過で減光、最後の60秒（とタップ後5秒）は明るく */
+  $('#dim').classList.toggle('on', el >= 60 && !fin && performance.now() > peekUntil);
+  if (el >= total) finish();
+}
+function startLoop() { clearInterval(timer); timer = setInterval(tick, 250); }
+
+$('#b-start').addEventListener('click', () => {
+  run = {start: Date.now(), min: plan};
+  lsSet(RUNKEY, run);
+  try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { audio = audio || new AC(); audio.resume(); } } catch (e) {}
+  lock(); show('timer'); startLoop();
+  toast(isMobile ? '集中モード開始！根性で走り切れ！' : '勉強開始！');
+});
+$('#b-sos').addEventListener('click', () => {
+  dialog(`<h2>非常事態発生？</h2><p>測定を中止します。<br>この回の勉強時間は記録されません。</p>
+    <div class="row2"><button type="button" class="btn ghost" data-a="close">続ける</button><button type="button" class="btn sos" data-a="stop" style="margin-top:16px">中止する</button></div>`,
+    a => { if (a === 'stop') { stopRun(); toast('測定を中止しました'); } });
+});
+function stopRun() { run = null; lsSet(RUNKEY, null); clearInterval(timer); $('#dim').classList.remove('on'); unlock(); refresh(); }
+document.addEventListener('pointerdown', () => { if (run) { peekUntil = performance.now() + 5000; tick(); } }, true);
+function finish() {
+  const r = run; const k = dkey(new Date(r.start));
+  S.days[k] = (S.days[k] || 0) + r.min;
+  persist({years: [k.slice(0,4)]});
+  stopRun();
+  fanfare();
+  try { navigator.vibrate && navigator.vibrate([200, 100, 200, 100, 400]); } catch (e) {}
+  const t = today0(), done = S.days[dkey(t)] || 0, goal = goalFor(t);
+  dialog(`<svg class="burst" viewBox="-50 -50 100 100" aria-hidden="true">${Array.from({length:16}, (_, i) => `<path d="M0 0L${(Math.cos(i*Math.PI/8)*80).toFixed(1)} ${(Math.sin(i*Math.PI/8)*80).toFixed(1)}L${(Math.cos((i+.5)*Math.PI/8)*80).toFixed(1)} ${(Math.sin((i+.5)*Math.PI/8)*80).toFixed(1)}Z" fill="var(--c)"/>`).join('')}</svg>
+    <div class="win">爆運達成！</div>
+    <p style="position:relative;font-size:18px;font-weight:800">＋${r.min}分 がんばった！</p>
+    <p style="position:relative" class="muted">今日の合計 ${fmt(done)} ／ 目標 ${fmt(goal)}${done >= goal ? '<br><b style="color:var(--cd)">今日の目標クリア！爆運！</b>' : ''}</p>
+    <button type="button" class="btn" data-a="close" style="position:relative">とじる</button>`);
+}
+function fanfare() {
+  if (!audio) return;
+  try {
+    const t0 = audio.currentTime;
+    [523, 659, 784, 1047].forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.connect(audio.destination);
+      const s = t0 + i * .14, d = i === 3 ? .6 : .14;
+      g.gain.setValueAtTime(.0001, s); g.gain.exponentialRampToValueAtTime(.3, s + .02); g.gain.exponentialRampToValueAtTime(.0001, s + d);
+      o.start(s); o.stop(s + d + .05);
+    });
+  } catch (e) {}
+}
+/* スマホの集中モード：全画面・スリープ防止・離脱警告 */
+function lock() {
+  if (!isMobile) return;
+  try { const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen; if (rq) { const r = rq.call(el, {navigationUI:'hide'}); r && r.catch && r.catch(() => {}); } } catch (e) {}
+  getWake();
+}
+function getWake() { try { navigator.wakeLock && navigator.wakeLock.request('screen').then(w => wake = w).catch(() => {}); } catch (e) {} }
+function unlock() {
+  try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  try { wake && wake.release(); } catch (e) {} wake = null;
+}
+/* アプリに戻ったらスリープ防止をかけ直す */
+document.addEventListener('visibilitychange', () => {
+  if (run && isMobile && !document.hidden) { getWake(); tick(); }
+});
+
+/* ---------- 集計 ---------- */
+let mode = 'day';
+$$('.seg button').forEach(b => b.addEventListener('click', () => { mode = b.dataset.m; renderStats(); }));
+function periods() {
+  const t = today0(), out = [];
+  const range = (from, n) => { let min = 0, goal = 0; for (let i = 0; i < n; i++) { const d = addDays(from, i); if (d > t) break; min += S.days[dkey(d)] || 0; goal += goalFor(d); } return {min, goal}; };
+  if (mode === 'day') {
+    for (let i = 0; i < 7; i++) { const d = addDays(t, -i); out.push({label:`${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`, tag: i === 0 ? '今日' : (isHoliday(d) ? '休日' : ''), ...range(d, 1), cur: i === 0}); }
+  } else if (mode === 'week') {
+    const mon = addDays(t, -((t.getDay() + 6) % 7));
+    for (let i = 0; i < 8; i++) { const s = addDays(mon, -7*i), e = addDays(s, 6); out.push({label:`${s.getMonth()+1}/${s.getDate()}〜${e.getMonth()+1}/${e.getDate()}`, tag: i === 0 ? '今週' : '', ...range(s, 7), cur: i === 0}); }
+  } else {
+    for (let i = 0; i < 12; i++) { const s = new Date(t.getFullYear(), t.getMonth() - i, 1), n = new Date(s.getFullYear(), s.getMonth() + 1, 0).getDate(); out.push({label:`${s.getFullYear()}年${s.getMonth()+1}月`, tag: i === 0 ? '今月' : '', ...range(s, n), cur: i === 0}); }
+  }
+  return out;
+}
+function renderStats() {
+  $$('.seg button').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.setAttribute('aria-selected', b.dataset.m === mode); });
+  const ps = periods();
+  const total = ps.reduce((a, p) => a + p.min, 0), wins = ps.filter(p => p.goal > 0 && p.min >= p.goal).length;
+  const unit = {day:'過去7日間', week:'過去8週間', month:'過去12ヶ月'}[mode];
+  $('#s-sum').innerHTML = `<div><span>${unit}の合計</span><b>${fmt(total)}</b></div><div><span>爆運の回数</span><b>${wins} / ${ps.length}</b></div>`;
+  $('#s-rows').innerHTML = ps.map(p => {
+    const ok = p.goal > 0 && p.min >= p.goal, pct = p.goal ? Math.min(100, p.min / p.goal * 100) : 0;
+    return `<div class="row ${ok ? 'ok' : 'ng'}">
+      <div class="lbl">${p.label}${p.tag ? `<small>${p.tag}</small>` : ''}</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="val"><b>${fmt(p.min)}</b> ／ 目標 ${fmt(p.goal)}</div>
+      <div class="badge">${ok ? '爆運' : 'ファイト'}<small>${Math.floor(p.goal ? p.min / p.goal * 100 : 0)}%</small></div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------- プロフィール ---------- */
+function renderProfile() {
+  const p = S.profile; if (!p) return;
+  const av = $('#pf-av'); av.textContent = '';
+  if (typeof p.avatar === 'string' && p.avatar.startsWith('data:image/')) { const img = new Image(); img.src = p.avatar; img.alt = ''; av.appendChild(img); }
+  else av.textContent = [...p.name][0] || '爆';
+  $('#pf-clear').classList.toggle('hide', !p.avatar);
+  $('#pf-name').textContent = p.name;
+  $('#pf-wd').textContent = fmt(p.goalWeekday);
+  $('#pf-hd').textContent = fmt(p.goalHoliday);
+}
+
+$('#pf-pick').addEventListener('click', () => $('#pf-file').click());
+$('#pf-clear').addEventListener('click', () => { if (!S.profile) return; delete S.profile.avatar; S.profile.updatedAt = Date.now(); persist({profile:true}); renderProfile(); toast('画像を外しました'); });
+$('#pf-file').addEventListener('change', e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f || !S.profile) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onload = () => {
+    /* 中央を正方形に切り抜き、240pxに縮小して保存 */
+    const n = 240, c = document.createElement('canvas'); c.width = c.height = n;
+    const sz = Math.min(img.naturalWidth, img.naturalHeight);
+    c.getContext('2d').drawImage(img, (img.naturalWidth - sz) / 2, (img.naturalHeight - sz) / 2, sz, sz, 0, 0, n, n);
+    URL.revokeObjectURL(url);
+    S.profile.avatar = c.toDataURL('image/jpeg', 0.85); S.profile.updatedAt = Date.now();
+    persist({profile:true}); renderProfile(); toast('プロフィール画像を設定しました');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); toast('この画像は読み込めませんでした'); };
+  img.src = url;
+});
+
+/* ---------- ダイアログ・トースト ---------- */
+let onDlg = null;
+function dialog(html, cb) { $('#dlg').innerHTML = html; onDlg = cb || null; $('#modal').classList.add('on'); const b = $('#dlg [data-a]'); b && b.focus(); }
+$('#modal').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  $('#modal').classList.remove('on'); const cb = onDlg; onDlg = null; cb && cb(b.dataset.a);
+});
+let tt = null;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ---------- 起動 ---------- */
+if (S.profile) applyTheme(S.profile.color, S.profile.font); else applyTheme('pink', 'zen');
+show(S.profile ? 'timer' : 'setup');
+if (run) {
+  if (Date.now() - run.start >= run.min * 60000) { show('timer'); finish(); }
+  else { show('timer'); startLoop(); if (isMobile) getWake(); }
+}
+}
+</script>
+</body>
+</html>
