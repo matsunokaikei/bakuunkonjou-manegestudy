@@ -97,6 +97,14 @@ select{font-size:16px;padding:8px 4px;border-radius:10px;border:1px solid var(--
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--cs);border-radius:16px;padding:4px;gap:4px;margin-bottom:14px}
 .seg button{min-height:46px;border:0;border-radius:12px;background:transparent;font-weight:800;font-size:16px}
 .seg button.on{background:var(--card);color:var(--cd);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.lv{background:var(--c);color:var(--on);border-radius:20px;padding:16px 18px;margin-bottom:14px}
+.lv .top2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:700}
+.lv .name{display:block;font-size:clamp(32px,10vw,44px);font-weight:900;line-height:1.15;margin:4px 0 2px;transform:rotate(-2deg);transform-origin:left}
+.lv .next{font-size:14px;font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:12px}
+.steps div{text-align:center;font-size:11px;font-weight:800;line-height:1.3;padding:6px 2px;border-radius:10px;background:rgba(255,255,255,.22)}
+.steps div.got{background:var(--on);color:var(--c)}
+.steps small{display:block;font-size:10px;font-weight:700;opacity:.85}
 .sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
 .sum div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .sum span{display:block;font-size:13px;color:var(--sub);font-weight:700}
@@ -226,6 +234,7 @@ select{font-size:16px;padding:8px 4px;border-radius:10px;border:1px solid var(--
     <!-- 集計 -->
     <section id="v-stats" class="view">
       <h2>集計</h2>
+      <div class="lv" id="s-lv"></div>
       <div class="seg" role="tablist">
         <button type="button" data-m="day" role="tab">1日</button>
         <button type="button" data-m="week" role="tab">1週間</button>
@@ -546,11 +555,27 @@ function periods() {
     const mon = addDays(t, -((t.getDay() + 6) % 7));
     for (let i = 0; i < 8; i++) { const s = addDays(mon, -7*i), e = addDays(s, 6); out.push({label:`${s.getMonth()+1}/${s.getDate()}〜${e.getMonth()+1}/${e.getDate()}`, tag: i === 0 ? '今週' : '', ...range(s, 7), cur: i === 0}); }
   } else {
-    for (let i = 0; i < 12; i++) { const s = new Date(t.getFullYear(), t.getMonth() - i, 1), n = new Date(s.getFullYear(), s.getMonth() + 1, 0).getDate(); out.push({label:`${s.getFullYear()}年${s.getMonth()+1}月`, tag: i === 0 ? '今月' : '', ...range(s, n), cur: i === 0}); }
+    for (let i = 0; i < 12; i++) { const s = new Date(t.getFullYear(), t.getMonth() - i, 1), n = new Date(s.getFullYear(), s.getMonth() + 1, 0).getDate(); const w = monthWins(s.getFullYear(), s.getMonth()); out.push({label:`${s.getFullYear()}年${s.getMonth()+1}月`, tag: `${i === 0 ? '今月・' : ''}${LEVELS[levelOf(w)].name}（${w}日）`, ...range(s, n), cur: i === 0}); }
   }
   return out;
 }
+/* 爆運レベル：その月に1日の目標を達成した日数で決まる（毎月リセット） */
+const LEVELS = [{min:0, name:'爆運庶民'}, {min:5, name:'爆運リッチ'}, {min:10, name:'爆運大富豪'}, {min:20, name:'爆運神'}];
+function monthWins(y, m) {
+  const t = today0(), n = new Date(y, m + 1, 0).getDate(); let c = 0;
+  for (let i = 1; i <= n; i++) { const d = new Date(y, m, i); if (d > t) break; const g = goalFor(d); if (g > 0 && (S.days[dkey(d)] || 0) >= g) c++; }
+  return c;
+}
+const levelOf = c => { let l = 0; LEVELS.forEach((x, i) => { if (c >= x.min) l = i; }); return l; };
+function renderLevel() {
+  const t = today0(), c = monthWins(t.getFullYear(), t.getMonth()), l = levelOf(c), nx = LEVELS[l + 1];
+  $('#s-lv').innerHTML = `<div class="top2"><span>${t.getMonth()+1}月の爆運レベル</span><span>爆運 ${c}日</span></div>
+    <span class="name">${LEVELS[l].name}</span>
+    <div class="next">${nx ? `あと${nx.min - c}日で「${nx.name}」に昇格！` : '最高レベル到達！おめでとう！'}</div>
+    <div class="steps">${LEVELS.map((x, i) => `<div class="${i <= l ? 'got' : ''}">${x.name.replace('爆運', '')}<small>${x.min}日〜</small></div>`).join('')}</div>`;
+}
 function renderStats() {
+  renderLevel();
   $$('.seg button').forEach(b => { b.classList.toggle('on', b.dataset.m === mode); b.setAttribute('aria-selected', b.dataset.m === mode); });
   const ps = periods();
   const total = ps.reduce((a, p) => a + p.min, 0), wins = ps.filter(p => p.goal > 0 && p.min >= p.goal).length;
